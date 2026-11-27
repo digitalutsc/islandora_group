@@ -13,6 +13,7 @@ use Drupal\group\Entity\GroupRelationship;
 use Drupal\media\MediaInterface;
 use Drupal\islandora_group\Utilities;
 use Drupal\Core\Entity\EntityInterface;
+use Drupal\Core\Entity\EntityFormInterface;
 
 /**
  * Implements hook_help().
@@ -67,10 +68,13 @@ function islandora_group_entity_delete(EntityInterface $entity) {
  */
 function islandora_group_form_alter(&$form, &$form_state, $form_id) {
   $form_object = $form_state->getFormObject();
-  if ($form_object instanceof \Drupal\Core\Entity\EntityFormInterface) {
+  if ($form_object instanceof EntityFormInterface) {
     $entity = $form_object->getEntity();
     if (in_array($entity->getEntityTypeId(), ['group_relationship', 'group_content']) && $form_object->getOperation() === 'delete') {
-      $form['actions']['submit']['#submit'][] = ['\Drupal\islandora_group\Utilities', 'form_submit_delete_relation_untagging_entity_to_group'];
+      $form['actions']['submit']['#submit'][] = [
+        Utilities::class,
+        'form_submit_delete_relation_untagging_entity_to_group',
+      ];
     }
   }
 
@@ -121,13 +125,13 @@ function islandora_group_node_update(NodeInterface $node) {
 
   // Make sure the selected access control field valid.
   if (empty($access_control_field) || !$node->hasField($access_control_field)) {
-	return;
+    return;
   }
 
   $node_terms = $node->get($access_control_field)->referencedEntities();
-  if (count($node_terms) ==0) {
-	Utilities::clear_group_relation_by_entity($node);
-  }  
+  if (count($node_terms) == 0) {
+    Utilities::clear_group_relation_by_entity($node);
+  }
 
   if (!Utilities::isCalledFromGroupModule()) {
     Utilities::adding_islandora_object_to_group($node);
