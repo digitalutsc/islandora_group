@@ -579,7 +579,8 @@ class Utilities {
    *
    * Group's addRelationship() always creates a new relationship, and the
    * entity hooks run on every save, so without this check each save added
-   * the entity to its groups once more.
+   * the entity to its groups once more. Content whose type the group type
+   * doesn't relate is not added.
    *
    * @param \Drupal\group\Entity\GroupInterface $group
    *   The group.
@@ -591,6 +592,10 @@ class Utilities {
    * @return void
    */
   public static function add_relationship_once($group, EntityInterface $entity, $plugin_id) {
+    // The group type doesn't relate this content or media type.
+    if (!$group->getGroupType()->hasPlugin($plugin_id)) {
+      return;
+    }
     if (!empty($group->getRelationshipsByEntity($entity, $plugin_id))) {
       return;
     }
