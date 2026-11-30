@@ -257,9 +257,13 @@ class Utilities {
    */
   public static function isCollection($node) {
     if ($node->hasField('field_model')) {
-      // Get associated term model.
-      $term_id = $node->get("field_model")->getValue()[0]['target_id'];
-      $term_name = Term::load($term_id)->get('name')->value;
+      // Get associated term model (none, or a deleted term: not a collection).
+      $term_id = $node->get("field_model")->getValue()[0]['target_id'] ?? NULL;
+      $term = $term_id ? Term::load($term_id) : NULL;
+      if (!$term) {
+        return FALSE;
+      }
+      $term_name = $term->get('name')->value;
 
       // If collection, redirect to the Confirm form with selecting children to tag.
       if ($term_name === "Collection") {
