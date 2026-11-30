@@ -15,6 +15,7 @@
 
 namespace Drupal\islandora_group\Form;
 
+use Drupal\Component\Utility\Html;
 use Drupal\Core\Form\FormBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\islandora_group\Utilities;
@@ -71,7 +72,7 @@ class NodeAccessControlForm extends FormBase {
           if (count($terms) > 0) {
             // $options_unvailable_media[$media->id()] = $media->getName() . "  <a href='/media/".$media->id()."/access-control' target='_blank'>Configure seperately</a>";
             $options_unvailable_media[$media->id()] = [
-              'media_title' => $this->t('<a href="/media/' . $media->id() . '" target="_blank">' . $media->getName() . '</a>'),
+              'media_title' => $this->t('<a href=":url" target="_blank">@name</a>', [':url' => '/media/' . $media->id(), '@name' => $media->getName()]),
               'groups' => $groups,
               'media_permission' => $this->t('<a href="/media/' . $media->id() . '/access-control" target="_blank">Configuration</a>'),
             ];
@@ -79,7 +80,7 @@ class NodeAccessControlForm extends FormBase {
           else {
             // $options_available_media[$media->id()] = $media->getName() . "  <a href='/media/".$media->id()."/access-control' target='_blank'>Configure seperately</a>";
             $options_available_media[$media->id()] = [
-              'media_title' => $this->t('<a href="/media/' . $media->id() . '" target="_blank">' . $media->getName() . '</a>'),
+              'media_title' => $this->t('<a href=":url" target="_blank">@name</a>', [':url' => '/media/' . $media->id(), '@name' => $media->getName()]),
               'groups' => $groups,
               'media_permission' => $this->t('<a href="/media/' . $media->id() . '/access-control" target="_blank">Configuration</a>'),
             ];
@@ -107,7 +108,7 @@ class NodeAccessControlForm extends FormBase {
       }
     }
     $form = [];
-    $form['#title'] = t($node->getTitle() . ' Repository Item Access Control');
+    $form['#title'] = t('@title Repository Item Access Control', ['@title' => $node->getTitle()]);
     $form['#tree'] = TRUE;
 
     $form['nid'] = [
@@ -119,7 +120,8 @@ class NodeAccessControlForm extends FormBase {
     ];
     $form['access-control']['node'] = [
       '#type' => 'details',
-      '#title' => $this->t($node->getTitle()),
+      // A string #title of details is only XSS-filtered, not escaped.
+      '#title' => Html::escape($node->getTitle()),
       '#open' => TRUE,
     ];
 
@@ -228,7 +230,7 @@ class NodeAccessControlForm extends FormBase {
         if (count($childnode_terms) > 0) {
           // $options_unvailable_children[$cnid] = $childNode->getTitle() . '. <a href="/node/'.$childNode->id().'/access-control" target="_blank">Configure seperately</a>';
           $options_unvailable_children[$cnid] = [
-            'node_title' => $this->t('<a href="/node/' . $childNode->id() . '" target="_blank">' . $childNode->getTitle() . '</a>'),
+            'node_title' => $this->t('<a href=":url" target="_blank">@title</a>', [':url' => '/node/' . $childNode->id(), '@title' => $childNode->getTitle()]),
             'groups' => $groups,
             'node_permission' => $this->t('<a href="/node/' . $childNode->id() . '/access-control" target="_blank">Configuration</a>'),
           ];
@@ -236,7 +238,7 @@ class NodeAccessControlForm extends FormBase {
         else {
           // $options_available_children[$cnid] = $childNode->getTitle() . '. <a href="/node/'.$childNode->id().'/access-control" target="_blank">Configure seperately</a>';
           $options_available_children[$cnid] = [
-            'node_title' => $this->t('<a href="/node/' . $childNode->id() . '" target="_blank">' . $childNode->getTitle() . '</a>'),
+            'node_title' => $this->t('<a href=":url" target="_blank">@title</a>', [':url' => '/node/' . $childNode->id(), '@title' => $childNode->getTitle()]),
             'groups' => $groups,
             'node_permission' => $this->t('<a href="/node/' . $childNode->id() . '/access-control" target="_blank">Configuration</a>'),
           ];
