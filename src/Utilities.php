@@ -299,7 +299,7 @@ class Utilities {
     foreach ($node_terms as $term) {
       if (isset($groups_by_name[$term->label()])) {
         $group = $groups_by_name[$term->label()];
-        $group->addRelationship($entity, 'group_node:' . $entity->bundle());
+        self::add_relationship_once($group, $entity, 'group_node:' . $entity->bundle());
       }
     }
   }
@@ -333,7 +333,7 @@ class Utilities {
     foreach ($node_terms as $term) {
       if (isset($groups_by_name[$term->label()])) {
         $group = $groups_by_name[$term->label()];
-        $group->addRelationship($entity, 'group_node:' . $entity->bundle());
+        self::add_relationship_once($group, $entity, 'group_node:' . $entity->bundle());
       }
     }
   }
@@ -391,7 +391,7 @@ class Utilities {
     foreach ($terms as $term) {
       if (isset($groups_by_name[$term->label()])) {
         $group = $groups_by_name[$term->label()];
-        $group->addRelationship($media, 'group_media:' . $media->bundle());
+        self::add_relationship_once($group, $media, 'group_media:' . $media->bundle());
 
         // Tag field_access_term in media.
         $media->field_access_terms[] = ['target_id' => $term->id()];
@@ -511,7 +511,7 @@ class Utilities {
     foreach ($terms as $term) {
       if (isset($groups_by_name[$term->label()])) {
         $group = $groups_by_name[$term->label()];
-        $group->addRelationship($media, 'group_media:' . $media->bundle());
+        self::add_relationship_once($group, $media, 'group_media:' . $media->bundle());
       }
     }
   }
@@ -544,7 +544,7 @@ class Utilities {
     foreach ($terms as $term) {
       if (isset($groups_by_name[$term->label()])) {
         $group = $groups_by_name[$term->label()];
-        $group->addRelationship($media, 'group_media:' . $media->bundle());
+        self::add_relationship_once($group, $media, 'group_media:' . $media->bundle());
       }
     }
   }
@@ -572,6 +572,29 @@ class Utilities {
         ]);
       }
     }
+  }
+
+  /**
+   * Adds an entity to a group unless it is already in it.
+   *
+   * Group's addRelationship() always creates a new relationship, and the
+   * entity hooks run on every save, so without this check each save added
+   * the entity to its groups once more.
+   *
+   * @param \Drupal\group\Entity\GroupInterface $group
+   *   The group.
+   * @param \Drupal\Core\Entity\EntityInterface $entity
+   *   The node or media.
+   * @param string $plugin_id
+   *   The group relation plugin ID, e.g. "group_node:islandora_object".
+   *
+   * @return void
+   */
+  public static function add_relationship_once($group, EntityInterface $entity, $plugin_id) {
+    if (!empty($group->getRelationshipsByEntity($entity, $plugin_id))) {
+      return;
+    }
+    $group->addRelationship($entity, $plugin_id);
   }
 
   /**
