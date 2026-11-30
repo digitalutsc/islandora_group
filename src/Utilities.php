@@ -430,17 +430,14 @@ class Utilities {
     if (empty($access_control_field) || !$ne->hasField($access_control_field)) {
       return;
     }
-    // Get the access terms for the node.
-    $terms = $ne->get($access_control_field)->referencedEntities();
-    $i = 0;
-
-    foreach ($terms as $term) {
-      if ($term->label() === $group_name) {
-        $ne->get($access_control_field)->removeItem($i);
+    // Find the field item of the term (items of deleted terms have no entity,
+    // so the deltas are those of the field, not of referencedEntities()).
+    foreach ($ne->get($access_control_field) as $delta => $item) {
+      if ($item->entity && $item->entity->label() === $group_name) {
+        $ne->get($access_control_field)->removeItem($delta);
         $ne->save();
         break;
       }
-      $i++;
     }
   }
 
