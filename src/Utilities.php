@@ -33,12 +33,15 @@ class Utilities {
     foreach ($fields as $fname => $field) {
       if ($field->getType() === "entity_reference"
         && ($field->getSettings()['handler'] === "default:media")) {
-        $targets = array_keys($field->getSettings()['handler_settings']['target_bundles']);
-        if (is_array($targets) && count($targets) > 0) {
+        // NULL target bundles: the field accepts every media type.
+        $target_bundles = $field->getSettings()['handler_settings']['target_bundles'] ?? NULL;
+        $targets = is_array($target_bundles) ? array_keys($target_bundles) : [];
+        if (count($targets) > 0 || $target_bundles === NULL) {
           $media_targets = $node->get($field->getName())->getValue();
           foreach ($media_targets as $mt) {
-            if (!empty($mt['target_id'])) {
-              array_push($medias, Media::load($mt['target_id']));
+            // Skip references to deleted media.
+            if (!empty($mt['target_id']) && $media = Media::load($mt['target_id'])) {
+              array_push($medias, $media);
             }
           }
         }
