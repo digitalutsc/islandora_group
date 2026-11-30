@@ -603,6 +603,56 @@ class Utilities {
   }
 
   /**
+   * Removes an entity from the groups of the access terms it lost.
+   *
+   * Compares the access terms of a node or media being updated with those
+   * it had before, and deletes its relationships with the groups named after
+   * the terms that were removed. Relationships with other groups are kept.
+   *
+   * @param \Drupal\Core\Entity\EntityInterface $entity
+   *   The node or media, during its update hook.
+   *
+   * @return void
+   */
+  public static function remove_untagged_group_relations(EntityInterface $entity) {
+    if ($entity->getEntityTypeId() === 'node') {
+      $access_control_field = self::getAccessControlFieldinNode($entity);
+    }
+    elseif ($entity->getEntityTypeId() === 'media') {
+      $access_control_field = self::getAccessControlFieldinMedia($entity);
+    }
+    if (empty($access_control_field) || !$entity->hasField($access_control_field)) {
+      return;
+    }
+
+    // EntityInterface::getOriginal() exists from Drupal 11.2.
+    $original = method_exists($entity, 'getOriginal') ? $entity->getOriginal() : ($entity->original ?? NULL);
+    if (empty($original) || !$original->hasField($access_control_field)) {
+      return;
+    }
+
+    $kept = [];
+    foreach ($entity->get($access_control_field)->referencedEntities() as $term) {
+      $kept[$term->label()] = TRUE;
+    }
+    $removed = [];
+    foreach ($original->get($access_control_field)->referencedEntities() as $term) {
+      if (!isset($kept[$term->label()])) {
+        $removed[$term->label()] = TRUE;
+      }
+    }
+    if (empty($removed)) {
+      return;
+    }
+
+    foreach (GroupRelationship::loadByEntity($entity) as $relationship) {
+      if (isset($removed[$relationship->getGroup()->label()])) {
+        $relationship->delete();
+      }
+    }
+  }
+
+  /**
    * Return arranged array of Groups with names.
    *
    * @return array

@@ -132,6 +132,8 @@ function islandora_group_node_update(NodeInterface $node) {
   }
 
   if (!Utilities::isCalledFromGroupModule()) {
+    // Leave the groups of the terms that were removed, then join the others.
+    Utilities::remove_untagged_group_relations($node);
     Utilities::adding_islandora_object_to_group($node);
 
     // Tag media with selected terms only while bulk batch update.
@@ -180,6 +182,8 @@ function islandora_group_media_insert(MediaInterface $media) {
 function islandora_group_media_update(MediaInterface $media) {
   // Add this node to group.
   if (!Utilities::isCalledFromGroupModule()) {
+    // Leave the groups of the terms that were removed, then join the others.
+    Utilities::remove_untagged_group_relations($media);
     Utilities::adding_media_only_into_group($media);
   }
 }
