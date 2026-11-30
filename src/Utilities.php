@@ -914,7 +914,8 @@ class Utilities {
     $group_ids = [];
     $ids = \Drupal::entityQuery('group_relationship')
       ->condition('entity_id', $nid)
-      ->accessCheck(TRUE)
+      // The groups of the content, whoever asks (e.g. Solr indexing on cron).
+      ->accessCheck(FALSE)
       ->execute();
 
     $relations = GroupRelationship::loadMultiple($ids);
@@ -935,7 +936,8 @@ class Utilities {
     $group_ids = [];
     $ids = \Drupal::entityQuery('group_relationship')
       ->condition('entity_id', $mid)
-      ->accessCheck(TRUE)
+      // The groups of the media, whoever asks (e.g. Solr indexing on cron).
+      ->accessCheck(FALSE)
       ->execute();
 
     $relations = GroupRelationship::loadMultiple($ids);
