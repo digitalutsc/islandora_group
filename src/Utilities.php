@@ -208,6 +208,11 @@ class Utilities {
     $config = \Drupal::config(self::CONFIG_NAME);
     $taxonomy = $config->get($group_type);
 
+    // No vocabulary is set for this group type in the settings form yet.
+    if (empty($taxonomy)) {
+      return;
+    }
+
     $terms = \Drupal::entityTypeManager()->getStorage('taxonomy_term')->loadTree($taxonomy);
 
     // Create an taxonomy term which has the same name as group name.
