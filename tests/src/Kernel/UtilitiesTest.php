@@ -146,6 +146,52 @@ class UtilitiesTest extends IslandoraGroupKernelTestBase {
   }
 
   /**
+   * The group lists skip relationships whose content was deleted.
+   *
+   * Relationships of every type share the entity_id column, so a leftover
+   * relationship of a deleted media item can have the ID of a live node.
+   * Loading its entity gives NULL, which used to end the request (and the
+   * group_solr indexing run) with an error.
+   */
+  public function testGetGroupsSkipsStaleRelationships(): void {
+    // Unrelated nodes first, so node IDs run ahead of media IDs.
+    $this->createObject();
+    $this->createObject();
+    $this->createObject();
+    $node = $this->createObject(['Alpha']);
+    $media = $this->createMediaItem(['Alpha']);
+    $moved_media = $this->createMediaItem(['Beta']);
+    $gone_media = $this->createMediaItem(['Beta']);
+    $gone_node = $this->createObject(['Beta']);
+    $db = \Drupal::database();
+
+    // Delete three items without their hooks, so their relationships stay.
+    foreach ([$moved_media, $gone_media] as $item) {
+      foreach (['media', 'media_field_data'] as $table) {
+        $db->delete($table)->condition('mid', $item->id())->execute();
+      }
+    }
+    foreach (['node', 'node_field_data'] as $table) {
+      $db->delete($table)->condition('nid', $gone_node->id())->execute();
+    }
+    // A leftover media relationship with the ID of a live node.
+    $this->assertNull(\Drupal::entityTypeManager()->getStorage('media')->load($node->id()));
+    $db->update('group_relationship_field_data')
+      ->fields(['entity_id' => $node->id()])
+      ->condition('entity_id', $moved_media->id())
+      ->condition('plugin_id', 'group_media:%', 'LIKE')
+      ->execute();
+    foreach (['node', 'media', 'group_relationship'] as $type) {
+      \Drupal::entityTypeManager()->getStorage($type)->resetCache();
+    }
+
+    $this->assertSame(['Alpha'], array_values(Utilities::getGroupsByNode($node->id())));
+    $this->assertSame(['Alpha'], array_values(Utilities::getGroupsByMedia($media->id())));
+    $this->assertSame([], Utilities::getGroupsByNode($gone_node->id()));
+    $this->assertSame([], Utilities::getGroupsByMedia($gone_media->id()));
+  }
+
+  /**
    * The access term options list terms that name a group.
    */
   public function testIslandoraAccessTerms(): void {

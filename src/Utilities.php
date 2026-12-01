@@ -918,13 +918,16 @@ class Utilities {
     $group_ids = [];
     $ids = \Drupal::entityQuery('group_relationship')
       ->condition('entity_id', $nid)
+      // Only node relationships: the ID of a user or media item can be the same.
+      ->condition('plugin_id', 'group_node:', 'STARTS_WITH')
       // The groups of the content, whoever asks (e.g. Solr indexing on cron).
       ->accessCheck(FALSE)
       ->execute();
 
     $relations = GroupRelationship::loadMultiple($ids);
     foreach ($relations as $rel) {
-      if ($rel->getEntity()->getEntityTypeId() == 'node') {
+      // Skip relationships left behind by a deleted node.
+      if ($rel->getEntity() && $rel->getGroup()) {
         $group_ids[] = $rel->getGroup()->label();
       }
     }
@@ -940,13 +943,16 @@ class Utilities {
     $group_ids = [];
     $ids = \Drupal::entityQuery('group_relationship')
       ->condition('entity_id', $mid)
+      // Only media relationships: the ID of a user or node item can be the same.
+      ->condition('plugin_id', 'group_media:', 'STARTS_WITH')
       // The groups of the media, whoever asks (e.g. Solr indexing on cron).
       ->accessCheck(FALSE)
       ->execute();
 
     $relations = GroupRelationship::loadMultiple($ids);
     foreach ($relations as $rel) {
-      if ($rel->getEntity()->getEntityTypeId() == 'media') {
+      // Skip relationships left behind by a deleted media.
+      if ($rel->getEntity() && $rel->getGroup()) {
         $group_ids[] = $rel->getGroup()->label();
       }
     }
