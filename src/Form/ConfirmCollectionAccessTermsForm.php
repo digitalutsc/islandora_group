@@ -7,6 +7,7 @@ use Drupal\Core\Form\ConfirmFormBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Url;
 use Drupal\group\Entity\GroupRelationship;
+use Drupal\islandora_group\Utilities;
 
 /**
  * Defines a confirmation form to confirm deletion of something by id.
@@ -66,9 +67,7 @@ class ConfirmCollectionAccessTermsForm extends ConfirmFormBase {
     foreach ($access_terms as $term) {
       $form['groups'][$term->id()] = [
         '#type' => 'details',
-        '#title' => $this
-          // phpcs:ignore
-          ->t("Group: " . $term->getName()),
+        '#title' => $this->t('Group: @name', ['@name' => $term->getName()]),
         '#open' => TRUE,
       ];
       $form['groups'][$term->id()]['term-id'] = [
@@ -117,7 +116,8 @@ class ConfirmCollectionAccessTermsForm extends ConfirmFormBase {
       $termid = $values['term-id'];
       $term_name = Term::load($termid)->get('name')->value;
 
-      foreach (array_keys($values['select-nodes']) as $nid) {
+      // Only the checked children (unchecked ones have the value 0).
+      foreach (array_keys(array_filter($values['select-nodes'])) as $nid) {
         // Get a children node of this collection.
         $node = \Drupal::entityTypeManager()->getStorage('node')->load($nid);
 
@@ -130,7 +130,7 @@ class ConfirmCollectionAccessTermsForm extends ConfirmFormBase {
             $this->taggingNodeWithTerm($node, $termid);
 
             // Add a children node to a group.
-            add_entity_to_group($node);
+            Utilities::adding_islandora_object_to_group($node);
           }
         }
       }
@@ -154,6 +154,13 @@ class ConfirmCollectionAccessTermsForm extends ConfirmFormBase {
 
     if (empty($access_control_field) || !$node->hasField($access_control_field)) {
       return;
+    }
+
+    // Already tagged with this term.
+    foreach ($node->get($access_control_field) as $item) {
+      if ((string) $item->target_id === (string) $termid) {
+        return;
+      }
     }
 
     // Tag term to field_access_terms.

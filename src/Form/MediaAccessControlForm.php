@@ -60,7 +60,7 @@ class MediaAccessControlForm extends FormBase {
     }
 
     $form = [];
-    $form['#title'] = t($media->getName() . ' Media Access Control');
+    $form['#title'] = t('@name Media Access Control', ['@name' => $media->getName()]);
     $form['#tree'] = TRUE;
 
     $form['media_id'] = [

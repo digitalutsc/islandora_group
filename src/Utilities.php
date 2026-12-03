@@ -33,12 +33,15 @@ class Utilities {
     foreach ($fields as $fname => $field) {
       if ($field->getType() === "entity_reference"
         && ($field->getSettings()['handler'] === "default:media")) {
-        $targets = array_keys($field->getSettings()['handler_settings']['target_bundles']);
-        if (is_array($targets) && count($targets) > 0) {
+        // NULL target bundles: the field accepts every media type.
+        $target_bundles = $field->getSettings()['handler_settings']['target_bundles'] ?? NULL;
+        $targets = is_array($target_bundles) ? array_keys($target_bundles) : [];
+        if (count($targets) > 0 || $target_bundles === NULL) {
           $media_targets = $node->get($field->getName())->getValue();
           foreach ($media_targets as $mt) {
-            if (!empty($mt['target_id'])) {
-              array_push($medias, Media::load($mt['target_id']));
+            // Skip references to deleted media.
+            if (!empty($mt['target_id']) && $media = Media::load($mt['target_id'])) {
+              array_push($medias, $media);
             }
           }
         }
@@ -208,6 +211,11 @@ class Utilities {
     $config = \Drupal::config(self::CONFIG_NAME);
     $taxonomy = $config->get($group_type);
 
+    // No vocabulary is set for this group type in the settings form yet.
+    if (empty($taxonomy)) {
+      return;
+    }
+
     $terms = \Drupal::entityTypeManager()->getStorage('taxonomy_term')->loadTree($taxonomy);
 
     // Create an taxonomy term which has the same name as group name.
@@ -249,9 +257,13 @@ class Utilities {
    */
   public static function isCollection($node) {
     if ($node->hasField('field_model')) {
-      // Get associated term model.
-      $term_id = $node->get("field_model")->getValue()[0]['target_id'];
-      $term_name = Term::load($term_id)->get('name')->value;
+      // Get associated term model (none, or a deleted term: not a collection).
+      $term_id = $node->get("field_model")->getValue()[0]['target_id'] ?? NULL;
+      $term = $term_id ? Term::load($term_id) : NULL;
+      if (!$term) {
+        return FALSE;
+      }
+      $term_name = $term->get('name')->value;
 
       // If collection, redirect to the Confirm form with selecting children to tag.
       if ($term_name === "Collection") {
@@ -294,7 +306,7 @@ class Utilities {
     foreach ($node_terms as $term) {
       if (isset($groups_by_name[$term->label()])) {
         $group = $groups_by_name[$term->label()];
-        $group->addRelationship($entity, 'group_node:' . $entity->bundle());
+        self::add_relationship_once($group, $entity, 'group_node:' . $entity->bundle());
       }
     }
   }
@@ -328,7 +340,7 @@ class Utilities {
     foreach ($node_terms as $term) {
       if (isset($groups_by_name[$term->label()])) {
         $group = $groups_by_name[$term->label()];
-        $group->addRelationship($entity, 'group_node:' . $entity->bundle());
+        self::add_relationship_once($group, $entity, 'group_node:' . $entity->bundle());
       }
     }
   }
@@ -386,7 +398,7 @@ class Utilities {
     foreach ($terms as $term) {
       if (isset($groups_by_name[$term->label()])) {
         $group = $groups_by_name[$term->label()];
-        $group->addRelationship($media, 'group_media:' . $media->bundle());
+        self::add_relationship_once($group, $media, 'group_media:' . $media->bundle());
 
         // Tag field_access_term in media.
         $media->field_access_terms[] = ['target_id' => $term->id()];
@@ -418,17 +430,14 @@ class Utilities {
     if (empty($access_control_field) || !$ne->hasField($access_control_field)) {
       return;
     }
-    // Get the access terms for the node.
-    $terms = $ne->get($access_control_field)->referencedEntities();
-    $i = 0;
-
-    foreach ($terms as $term) {
-      if ($term->label() === $group_name) {
-        $ne->get($access_control_field)->removeItem($i);
+    // Find the field item of the term (items of deleted terms have no entity,
+    // so the deltas are those of the field, not of referencedEntities()).
+    foreach ($ne->get($access_control_field) as $delta => $item) {
+      if ($item->entity && $item->entity->label() === $group_name) {
+        $ne->get($access_control_field)->removeItem($delta);
         $ne->save();
         break;
       }
-      $i++;
     }
   }
 
@@ -506,7 +515,7 @@ class Utilities {
     foreach ($terms as $term) {
       if (isset($groups_by_name[$term->label()])) {
         $group = $groups_by_name[$term->label()];
-        $group->addRelationship($media, 'group_media:' . $media->bundle());
+        self::add_relationship_once($group, $media, 'group_media:' . $media->bundle());
       }
     }
   }
@@ -539,7 +548,7 @@ class Utilities {
     foreach ($terms as $term) {
       if (isset($groups_by_name[$term->label()])) {
         $group = $groups_by_name[$term->label()];
-        $group->addRelationship($media, 'group_media:' . $media->bundle());
+        self::add_relationship_once($group, $media, 'group_media:' . $media->bundle());
       }
     }
   }
@@ -565,6 +574,84 @@ class Utilities {
         $form_state->setRedirect('islandora_group.recursive_apply_accesscontrol', [
           'nid' => $entity->id(),
         ]);
+      }
+    }
+  }
+
+  /**
+   * Adds an entity to a group unless it is already in it.
+   *
+   * Group's addRelationship() always creates a new relationship, and the
+   * entity hooks run on every save, so without this check each save added
+   * the entity to its groups once more. Content whose type the group type
+   * doesn't relate is not added.
+   *
+   * @param \Drupal\group\Entity\GroupInterface $group
+   *   The group.
+   * @param \Drupal\Core\Entity\EntityInterface $entity
+   *   The node or media.
+   * @param string $plugin_id
+   *   The group relation plugin ID, e.g. "group_node:islandora_object".
+   *
+   * @return void
+   */
+  public static function add_relationship_once($group, EntityInterface $entity, $plugin_id) {
+    // The group type doesn't relate this content or media type.
+    if (!$group->getGroupType()->hasPlugin($plugin_id)) {
+      return;
+    }
+    if (!empty($group->getRelationshipsByEntity($entity, $plugin_id))) {
+      return;
+    }
+    $group->addRelationship($entity, $plugin_id);
+  }
+
+  /**
+   * Removes an entity from the groups of the access terms it lost.
+   *
+   * Compares the access terms of a node or media being updated with those
+   * it had before, and deletes its relationships with the groups named after
+   * the terms that were removed. Relationships with other groups are kept.
+   *
+   * @param \Drupal\Core\Entity\EntityInterface $entity
+   *   The node or media, during its update hook.
+   *
+   * @return void
+   */
+  public static function remove_untagged_group_relations(EntityInterface $entity) {
+    if ($entity->getEntityTypeId() === 'node') {
+      $access_control_field = self::getAccessControlFieldinNode($entity);
+    }
+    elseif ($entity->getEntityTypeId() === 'media') {
+      $access_control_field = self::getAccessControlFieldinMedia($entity);
+    }
+    if (empty($access_control_field) || !$entity->hasField($access_control_field)) {
+      return;
+    }
+
+    // EntityInterface::getOriginal() exists from Drupal 11.2.
+    $original = method_exists($entity, 'getOriginal') ? $entity->getOriginal() : ($entity->original ?? NULL);
+    if (empty($original) || !$original->hasField($access_control_field)) {
+      return;
+    }
+
+    $kept = [];
+    foreach ($entity->get($access_control_field)->referencedEntities() as $term) {
+      $kept[$term->label()] = TRUE;
+    }
+    $removed = [];
+    foreach ($original->get($access_control_field)->referencedEntities() as $term) {
+      if (!isset($kept[$term->label()])) {
+        $removed[$term->label()] = TRUE;
+      }
+    }
+    if (empty($removed)) {
+      return;
+    }
+
+    foreach (GroupRelationship::loadByEntity($entity) as $relationship) {
+      if (isset($removed[$relationship->getGroup()->label()])) {
+        $relationship->delete();
       }
     }
   }
@@ -831,12 +918,16 @@ class Utilities {
     $group_ids = [];
     $ids = \Drupal::entityQuery('group_relationship')
       ->condition('entity_id', $nid)
-      ->accessCheck(TRUE)
+      // Only node relationships: the ID of a user or media item can be the same.
+      ->condition('plugin_id', 'group_node:', 'STARTS_WITH')
+      // The groups of the content, whoever asks (e.g. Solr indexing on cron).
+      ->accessCheck(FALSE)
       ->execute();
 
     $relations = GroupRelationship::loadMultiple($ids);
     foreach ($relations as $rel) {
-      if ($rel->getEntity()->getEntityTypeId() == 'node') {
+      // Skip relationships left behind by a deleted node.
+      if ($rel->getEntity() && $rel->getGroup()) {
         $group_ids[] = $rel->getGroup()->label();
       }
     }
@@ -852,12 +943,16 @@ class Utilities {
     $group_ids = [];
     $ids = \Drupal::entityQuery('group_relationship')
       ->condition('entity_id', $mid)
-      ->accessCheck(TRUE)
+      // Only media relationships: the ID of a user or node item can be the same.
+      ->condition('plugin_id', 'group_media:', 'STARTS_WITH')
+      // The groups of the media, whoever asks (e.g. Solr indexing on cron).
+      ->accessCheck(FALSE)
       ->execute();
 
     $relations = GroupRelationship::loadMultiple($ids);
     foreach ($relations as $rel) {
-      if ($rel->getEntity()->getEntityTypeId() == 'media') {
+      // Skip relationships left behind by a deleted media.
+      if ($rel->getEntity() && $rel->getGroup()) {
         $group_ids[] = $rel->getGroup()->label();
       }
     }

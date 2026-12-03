@@ -169,7 +169,8 @@ class ConfigForm extends ConfigFormBase {
 
     // For node.
     $field_access_control_config = [];
-    foreach ($form_state->getValues()['content-type'] as $type => $field_value) {
+    // The node and media sections only exist once a vocabulary is saved.
+    foreach ($form_state->getValues()['content-type'] ?? [] as $type => $field_value) {
       if (!empty($field_value['access-control-field'])) {
         $field_access_control_config[$type] = $field_value['access-control-field'];
       }
@@ -179,7 +180,7 @@ class ConfigForm extends ConfigFormBase {
 
     // For media.
     $field_access_control_config = [];
-    foreach ($form_state->getValues()['media'] as $type => $field_value) {
+    foreach ($form_state->getValues()['media'] ?? [] as $type => $field_value) {
       if (!empty($field_value['access-control-field'])) {
         $field_access_control_config[$type] = $field_value['access-control-field'];
       }
