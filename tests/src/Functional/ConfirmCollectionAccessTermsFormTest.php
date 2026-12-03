@@ -63,4 +63,16 @@ class ConfirmCollectionAccessTermsFormTest extends IslandoraGroupBrowserTestBase
     $this->assertTerms([], $children['Second']);
   }
 
+  /**
+   * The page of a node that doesn't exist is "not found", not an error.
+   */
+  public function testMissingCollection(): void {
+    $this->drupalLogin($this->admin);
+    $this->drupalGet('admin/node/999999/access-control/children');
+    $this->assertSession()->statusCodeEquals(404);
+    // The route only accepts numeric IDs.
+    $this->drupalGet('admin/node/abc/access-control/children');
+    $this->assertSession()->statusCodeEquals(404);
+  }
+
 }

@@ -53,10 +53,12 @@ class ConfigForm extends ConfigFormBase {
     $form['group']['description'] = [
       '#markup' => $this->t("<p>Select a Taxonomy Vocabulary to associate with a Group Type for: </p><ul><li>When a group of that Group Type is created, a term in that vocabulary with the same name as Group name</li></ul>"),
     ];
-    $is_inital = FALSE;
+    // The vocabularies chosen for the group types. A group type can have none
+    // (its groups then get no term), e.g. one used for memberships only.
+    $vocabularies = [];
     foreach ($group_types as $group_type) {
-      if (!empty($config->get($group_type->id(), 0))) {
-        $is_inital = TRUE;
+      if (!empty($config->get($group_type->id()))) {
+        $vocabularies[] = $config->get($group_type->id());
       }
       $form['group'][$group_type->id()] = [
         '#type' => 'select',
@@ -64,12 +66,12 @@ class ConfigForm extends ConfigFormBase {
         // phpcs:ignore -- Concatenating translatable strings is not allowed.
         '#title' => $this->t('For <i>' . $group_type->label() . "</i> group:"),
         '#options' => $taxonomy_ids,
-        '#required' => TRUE,
-        '#default_value' => $config->get($group_type->id(), 0),
+        '#empty_option' => $this->t('- None -'),
+        '#default_value' => $config->get($group_type->id()) ?? '',
       ];
     }
 
-    if ($is_inital) {
+    if (!empty($vocabularies)) {
       $form['content-type'] = [
         '#type' => 'details',
         '#title' => $this->t("Access Control field - Node"),
@@ -95,7 +97,8 @@ class ConfigForm extends ConfigFormBase {
           if ($field->getType() === "entity_reference"
               && isset($field->getSettings()['handler_settings']['target_bundles'])) {
             $targets = array_keys($field->getSettings()['handler_settings']['target_bundles']);
-            if (in_array($config->get($group_type->id(), 0), $targets)) {
+            // Fields that reference a vocabulary of any group type.
+            if (array_intersect($vocabularies, $targets)) {
               $fields_options[$fname] = $fname;
             }
           }
@@ -134,7 +137,8 @@ class ConfigForm extends ConfigFormBase {
           if ($field->getType() === "entity_reference"
               && isset($field->getSettings()['handler_settings']['target_bundles'])) {
             $targets = array_keys($field->getSettings()['handler_settings']['target_bundles']);
-            if (in_array($config->get($group_type->id(), 0), $targets)) {
+            // Fields that reference a vocabulary of any group type.
+            if (array_intersect($vocabularies, $targets)) {
               $fields_options[$fname] = $fname;
             }
           }
@@ -162,8 +166,16 @@ class ConfigForm extends ConfigFormBase {
 
     $groups = \Drupal::service('entity_type.manager')->getStorage('group_type')->loadMultiple();
     foreach ($groups as $group) {
-      if ($form_state->getValues()[$group->id()] !== NULL) {
-        $config->set($group->id(), $form_state->getValues()[$group->id()])->save();
+      $vocabulary = $form_state->getValues()[$group->id()] ?? NULL;
+      if ($vocabulary === NULL) {
+        continue;
+      }
+      // "- None -" removes the group type's vocabulary.
+      if ($vocabulary === '') {
+        $config->clear($group->id())->save();
+      }
+      else {
+        $config->set($group->id(), $vocabulary)->save();
       }
     }
 

@@ -8,6 +8,8 @@ use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Url;
 use Drupal\group\Entity\GroupRelationship;
 use Drupal\islandora_group\Utilities;
+use Drupal\node\NodeInterface;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Defines a confirmation form to confirm deletion of something by id.
@@ -29,6 +31,9 @@ class ConfirmCollectionAccessTermsForm extends ConfirmFormBase {
 
     // Get collection node.
     $collection = \Drupal::entityTypeManager()->getStorage('node')->load($this->id);
+    if (!$collection instanceof NodeInterface) {
+      throw new NotFoundHttpException();
+    }
 
     // Get children nodes.
     $query = \Drupal::entityQuery('node')
