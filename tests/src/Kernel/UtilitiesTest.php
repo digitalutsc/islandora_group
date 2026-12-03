@@ -204,6 +204,35 @@ class UtilitiesTest extends IslandoraGroupKernelTestBase {
   }
 
   /**
+   * Members whose account no longer exists are left out of the members list.
+   *
+   * The access control forms list each group's members. A membership whose
+   * account was removed without its hooks (directly in the database, or a
+   * database copied without its accounts) loads no user, which used to end
+   * the forms with "Call to a member function getAccountName() on null".
+   */
+  public function testGroupMembersWithoutAccount(): void {
+    $group = $this->entityTypeManager()->getStorage('group')->loadByProperties(['label' => 'Alpha']);
+    $group = reset($group);
+    $kept = $this->createUser([], 'kept_member');
+    $gone = $this->createUser([], 'gone_member');
+    $group->addMember($kept);
+    $group->addMember($gone);
+    $db = \Drupal::database();
+    foreach (['users', 'users_field_data'] as $table) {
+      $db->delete($table)->condition('uid', $gone->id())->execute();
+    }
+    foreach (['user', 'group', 'group_relationship'] as $type) {
+      \Drupal::entityTypeManager()->getStorage($type)->resetCache();
+    }
+
+    $members = Utilities::getGroupMembers()[$group->id()];
+    $this->assertStringContainsString('kept_member, ', $members);
+    $this->assertStringNotContainsString('gone_member', $members);
+    $this->assertArrayHasKey($this->termId('Alpha'), Utilities::getIslandoraAccessTermsinTable());
+  }
+
+  /**
    * The media of a node: referenced media, skipping deleted ones.
    */
   public function testGetMedia(): void {

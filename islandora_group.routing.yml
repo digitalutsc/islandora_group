@@ -5,7 +5,7 @@ islandora_group.recursive_apply_accesscontrol:
     _title: 'Confirm applying access control for a collection'
   requirements:
     _permission: 'administer site configuration'
-    id: ^\d+$
+    nid: ^\d+$
 
 islandora_group.node.access_control:
   path: '/node/{node}/access-control'

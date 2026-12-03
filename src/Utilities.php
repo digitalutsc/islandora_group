@@ -477,6 +477,11 @@ class Utilities {
       $members = "";
       foreach ($group->getMembers() as $gm) {
         $user = $gm->getUser();
+        // A membership can outlive its account (an account removed from the
+        // database directly, or a database copied without its accounts).
+        if (!$user) {
+          continue;
+        }
         $members .= $user->getAccountName() . ", ";
       }
       $members .= '<p><a href="/group/' . $group->id() . '/members" target="_blank">Change</a></p>';

@@ -72,4 +72,37 @@ class ConfigFormTest extends IslandoraGroupBrowserTestBase {
     $this->assertSame([], $config->get('media-type-access-fields'));
   }
 
+  /**
+   * A group type can be left without a vocabulary.
+   *
+   * The settings form used to require a vocabulary for every group type, so
+   * a site with a group type used for memberships only could not save it. The
+   * field lists come from every group type's vocabulary, not only the last
+   * group type's.
+   */
+  public function testOptionalVocabulary(): void {
+    // Sorted after islandora_access, so it is the last group type.
+    $this->createGroupType(['id' => 'zz_members_only', 'label' => 'Members only']);
+    $this->drupalLogin($this->admin);
+    $this->drupalGet(self::PATH);
+    $this->assertSession()->fieldValueEquals('zz_members_only', '');
+    $this->assertSession()->optionExists('content-type[islandora_object][access-control-field]', 'field_access_terms');
+
+    // Saving without a vocabulary for the new type keeps the settings.
+    $this->submitForm([], 'Save configuration');
+    $this->assertSession()->pageTextContains('The configuration options have been saved.');
+    $config = $this->config('islandora_group.config');
+    $this->assertNull($config->get('zz_members_only'));
+    $this->assertSame('islandora_access', $config->get('islandora_access'));
+    $this->assertSame(['islandora_object' => 'field_access_terms'], $config->get('node-type-access-fields'));
+    $this->assertSame(['document' => 'field_access_terms'], $config->get('media-type-access-fields'));
+
+    // A vocabulary can be chosen, then removed again.
+    $this->submitForm(['zz_members_only' => 'islandora_access'], 'Save configuration');
+    $this->assertSame('islandora_access', $this->config('islandora_group.config')->get('zz_members_only'));
+    $this->submitForm(['zz_members_only' => ''], 'Save configuration');
+    $this->assertNull($this->config('islandora_group.config')->get('zz_members_only'));
+    $this->assertSame(['islandora_object' => 'field_access_terms'], $this->config('islandora_group.config')->get('node-type-access-fields'));
+  }
+
 }
